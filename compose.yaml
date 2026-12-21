@@ -1,12 +1,75 @@
 services:
+  db:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_DB: gifter
+      POSTGRES_USER: gifter
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-gifter}
+    ports:
+      - "127.0.0.1:${DATABASE_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "gifter", "-d", "gifter"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped
+
   app:
     build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
     image: gifter:local
+    mem_limit: ${APP_MEMORY_LIMIT:-512m}
     environment:
       HTTP_PORT: ${HTTP_PORT:-8888}
+      APP_URL: ${APP_URL:-http://localhost:5173}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      DATABASE_URL: jdbc:postgresql://db:5432/gifter
+      DATABASE_USER: gifter
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-gifter}
+      DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-10}
+      REDIS_URL: redis://redis:6379
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-gifter}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURITY: ${SMTP_SECURITY:-NONE}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-gifter@localhost}
     ports:
-      # Bound to localhost, so the application is not reachable from the network
-      - "127.0.0.1:${HTTP_PORT:-8888}:${HTTP_PORT:-8888}"
+      - "${HTTP_PORT:-8888}:${HTTP_PORT:-8888}"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:${HTTP_PORT:-8888}/health"]
       interval: 10s
@@ -15,3 +78,6 @@ services:
       start_period: 20s
       start_interval: 1s
     restart: unless-stopped
+
+volumes:
+  db-data:

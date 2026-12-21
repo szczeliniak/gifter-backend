@@ -1,0 +1,1144 @@
+openapi: 3.1.0
+info:
+  title: Gifter API
+  version: 1.0.0
+  description: |-
+    API contract for the Gifter web application.
+    Dates use YYYY-MM-DD and calendar-day rules are evaluated in Europe/Warsaw.
+
+    Every error response has the body `{"error": "<name of the HTTP status>"}`. The text names the status and is not a
+    message for the user, so the client chooses its own wording from the status and the operation; the cases of one
+    status are described in each operation.
+
+    Every response carries an `X-Request-Id` header. A request may send its own value (letters, digits, `-`, `_`, `.`,
+    up to 64 characters); any other value is replaced. Quote the id of a failed response when reporting a problem.
+servers:
+  - url: /api
+    description: Same-origin API
+tags:
+  - name: Authentication
+  - name: Profile
+  - name: Dashboard
+  - name: Friends
+  - name: Wishlists
+  - name: Reservations
+  - name: Gift history
+paths:
+  /auth/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      security: []
+      summary: Sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              signIn:
+                summary: A verified account
+                value: { email: anna@example.com, password: "correct horse battery" }
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, maxLength: 254 }
+                password: { type: string, format: password, maxLength: 256 }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "200":
+          description: Login successful; token is valid for 30 days.
+          content:
+            application/json:
+              examples:
+                signedIn:
+                  summary: The token goes into Authorization as a bearer token
+                  value: { token: 3q2-7wQ8l0b0Zr1Hh4fK9mYtJcV5xN6aP2sD8uEoGkI, user: { id: 7c0e2a3e-5b1d-4c7a-9a55-0d9f4c2e8b11, name: Anna, color: SAGE } }
+              schema:
+                type: object
+                required: [token, user]
+                properties:
+                  token: { type: string }
+                  user: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized", description: "Wrong email or password." }
+        "403": { $ref: "#/components/responses/Forbidden", description: "Email address is not verified." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: Sign out
+      description: Invalidates the login token of the request; other logins of the user stay valid.
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Signed out. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /auth/register:
+    post:
+      tags: [Authentication]
+      operationId: register
+      security: []
+      summary: Register an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              newAccount:
+                summary: The name and the address of the account
+                value: { name: Anna, email: anna@example.com, password: "correct horse battery" }
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, maxLength: 100 }
+                email:
+                  {
+                    type: string,
+                    maxLength: 254,
+                    description: Internationalized domain names are accepted.,
+                  }
+                password: { type: string, format: password, minLength: 8, maxLength: 256 }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "201": { description: Account created; verification email sent. }
+        "409": { $ref: "#/components/responses/Conflict", description: "Email address belongs to a verified account." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /auth/verify-email:
+    post:
+      tags: [Authentication]
+      operationId: verifyEmail
+      security: []
+      summary: Verify an email address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              link:
+                summary: The token of the link in the mail
+                value: { token: 3q2-7wQ8l0b0Zr1Hh4fK9mYtJcV5xN6aP2sD8uEoGkI }
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "204": { description: Email verified. }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The body does not match the contract." }
+        "404": { $ref: "#/components/responses/InvalidOrExpiredToken", description: "The token is unknown, or was used already." }
+        "410": { $ref: "#/components/responses/InvalidOrExpiredToken", description: "The token has expired." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /auth/resend-verification:
+    post:
+      tags: [Authentication]
+      operationId: resendVerification
+      security: []
+      summary: Resend the verification email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              address:
+                summary: The address of the account
+                value: { email: anna@example.com }
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, maxLength: 254 }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: "Request accepted, including when the address is unknown." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /auth/forgot-password:
+    post:
+      tags: [Authentication]
+      operationId: requestPasswordReset
+      security: []
+      summary: Request a password reset email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              address:
+                summary: The address of the account
+                value: { email: anna@example.com }
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, maxLength: 254 }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: "Request accepted, including when the address is unknown." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /auth/reset-password:
+    post:
+      tags: [Authentication]
+      operationId: resetPassword
+      security: []
+      summary: Set a new password with a reset token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              newPassword:
+                summary: The token of the link in the mail and the new password
+                value: { token: 3q2-7wQ8l0b0Zr1Hh4fK9mYtJcV5xN6aP2sD8uEoGkI, password: "a new long password" }
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string }
+                password: { type: string, format: password, minLength: 8, maxLength: 256 }
+      responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "204": { description: Password changed; earlier login tokens are invalidated. }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The body does not match the contract, or the new password has fewer than 8 or more than 256 characters; this is checked before the token." }
+        "404": { $ref: "#/components/responses/InvalidOrExpiredToken", description: "The token is unknown, or was used already." }
+        "410": { $ref: "#/components/responses/InvalidOrExpiredToken", description: "The token has expired." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Profile]
+      operationId: getUser
+      summary: Get the signed-in user's profile
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "200":
+          description: User profile.
+          content:
+            application/json:
+              examples:
+                profile:
+                  summary: The own profile
+                  value: { id: 7c0e2a3e-5b1d-4c7a-9a55-0d9f4c2e8b11, name: Anna, color: SAGE, bio: "I like books and tea." }
+              schema: { $ref: "#/components/schemas/UserProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden", description: "The requested user is not the signed-in user." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+    put:
+      tags: [Profile]
+      operationId: updateUser
+      summary: Update the signed-in user's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              profile:
+                summary: A new profile
+                value: { name: Anna, color: SAGE, bio: "I like books and tea." }
+            schema:
+              type: object
+              required: [name, color, bio]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                color: { $ref: "#/components/schemas/Color" }
+                bio: { type: string, maxLength: 200 }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Profile updated. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden", description: "The requested user is not the signed-in user." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+    delete:
+      tags: [Profile]
+      operationId: deleteUser
+      summary: Delete the signed-in user's account
+      description: Deletes account relationships and wishlist data, cancels reservations, and retains gifts in other users' history.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              password:
+                summary: The password of the account
+                value: { password: "correct horse battery" }
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password, maxLength: 256 }
+      responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "204": { description: Account deleted. }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The password is wrong, and the body has `code` `WRONG_PASSWORD`; or the body does not match the contract, and it has no `code`." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden", description: "The requested user is not the signed-in user." }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /users/{id}/password:
+    put:
+      tags: [Profile]
+      operationId: changePassword
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      summary: Change the signed-in user's password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              passwords:
+                summary: The current password and the new one
+                value: { currentPassword: "correct horse battery", newPassword: "a new long password" }
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, format: password, maxLength: 256 }
+                newPassword: { type: string, format: password, minLength: 8, maxLength: 256 }
+      responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204":
+          { description: Password changed; all previously issued login tokens are invalidated. }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The current password is wrong, and the body has `code` `WRONG_PASSWORD`; or the body does not match the contract, and it has no `code`." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden", description: "The requested user is not the signed-in user." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /friends:
+    get:
+      tags: [Friends]
+      operationId: getFriends
+      summary: List friends
+      description: By name, in the order of Polish, then by id.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "200":
+          description: A page of the friends of the signed-in user.
+          content:
+            application/json:
+              examples:
+                twoFriends:
+                  summary: Friends by name, each with what can be done
+                  value: { friends: [{ id: 2f6b8d34-91c4-4e0a-b7d2-5a3e1c9d0f47, name: Bartek, color: BLUE, bio: "", capabilities: [CAN_REMOVE] }, { id: c1d5e7a9-3b24-4f68-8e0d-6a7b9c2d4e13, name: Ola, color: PEACH, bio: "Cyclist.", capabilities: [CAN_REMOVE] }], page: { total: 2, limit: 50, offset: 0 } }
+              schema: { $ref: "#/components/schemas/FriendsResponse" }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The limit or the offset is out of range." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /friends/{userId}:
+    delete:
+      tags: [Friends]
+      operationId: removeFriend
+      summary: End a friendship
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Friendship ended; reservations between the users are cancelled. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The user is not a friend." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /friends/requests:
+    get:
+      tags: [Friends]
+      operationId: getFriendRequests
+      summary: List sent and received friend requests
+      description: All the requests sent (there are at most 100), and one page of the requests received, newest first. `page` describes the received ones.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "200":
+          description: Friend requests and available request actions.
+          content:
+            application/json:
+              examples:
+                oneOfEach:
+                  summary: One request sent and one received
+                  value: { sent: [{ id: c1d5e7a9-3b24-4f68-8e0d-6a7b9c2d4e13, email: ola@example.com, capabilities: [CAN_CANCEL] }], received: [{ id: 2f6b8d34-91c4-4e0a-b7d2-5a3e1c9d0f47, user: { id: 7c0e2a3e-5b1d-4c7a-9a55-0d9f4c2e8b11, name: Anna, color: SAGE, bio: "" }, capabilities: [CAN_ACCEPT, CAN_DECLINE] }], page: { total: 1, limit: 50, offset: 0 }, capabilities: [CAN_INVITE] }
+              schema: { $ref: "#/components/schemas/FriendRequestsResponse" }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The limit or the offset is out of range." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+    post:
+      tags: [Friends]
+      operationId: createFriendRequest
+      summary: Invite a person by email
+      description: Succeeds for addresses without an account; an invitation email is sent. The response does not disclose whether the address has an account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              address:
+                summary: The address of the person to invite
+                value: { email: ola@example.com }
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, maxLength: 254 }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "201": { description: Request created or invitation sent. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict", description: "Self, friend, or address with an existing pending request cannot be invited, and nobody can have more than 100 invitations waiting for an answer." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /friends/requests/{id}:
+    parameters:
+      - $ref: "#/components/parameters/RequestId"
+    put:
+      tags: [Friends]
+      operationId: acceptFriendRequest
+      summary: Accept a received friend request
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Request accepted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The request does not exist or is not the user's to answer." }
+        "409": { $ref: "#/components/responses/Conflict", description: "One of the two has 500 friends already, and the request stays." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+    delete:
+      tags: [Friends]
+      operationId: deleteFriendRequest
+      summary: Decline a received request or cancel a sent request
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Request declined or cancelled. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The request does not exist or is not the user's to answer." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /friends/requests/{id}/resend:
+    parameters:
+      - $ref: "#/components/parameters/RequestId"
+    post:
+      tags: [Friends]
+      operationId: resendFriendRequest
+      summary: Send the invitation mail of a sent request again
+      description: For the sender of a request, at most once an hour. The mail goes only to an address without an account or with one that cannot be signed in to yet, as when the invitation was made.
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: "The mail was sent again, or is not needed because the address has an account." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The request does not exist or was not sent by the user." }
+        "409": { $ref: "#/components/responses/Conflict", description: "The invitation was sent less than an hour ago." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /wishlist-items/mine:
+    get:
+      tags: [Wishlists]
+      operationId: getMyWishlist
+      summary: Get the signed-in user's wishlist
+      description: Suggestions are omitted. Items do not expose reservation state, so planned gifts remain secret. One page at a time, oldest first.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "200":
+          description: A page of the own wishlist.
+          content:
+            application/json:
+              examples:
+                twoWishes:
+                  summary: Own wishes, oldest first
+                  value: { items: [{ id: 5e8a1b42-0c3d-4f97-a6e1-9d2b7c4f1a30, name: "Trail running shoes", description: "Size 42, any colour.", kind: WISH, capabilities: [CAN_EDIT, CAN_DELETE] }, { id: a93c7d10-6e4b-48f2-b5a8-1f0e3d9c2b64, name: Book, description: "", kind: WISH, capabilities: [CAN_EDIT, CAN_DELETE] }], page: { total: 2, limit: 50, offset: 0 }, capabilities: [CAN_ADD_WISH] }
+              schema: { $ref: "#/components/schemas/MyWishlistResponse" }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The limit or the offset is out of range." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /wishlist-items:
+    get:
+      tags: [Wishlists]
+      operationId: getWishlist
+      summary: Get a friend's wishlist
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "200":
+          description: A page of the friend's wishlist, oldest first, and the owner summary.
+          content:
+            application/json:
+              examples:
+                wishAndSuggestion:
+                  summary: A wish that is free and a suggestion of the user that is reserved
+                  value: { owner: { name: Ola, color: PEACH, bio: Cyclist., receivedCount: 3, givenCount: 5 }, items: [{ id: 5e8a1b42-0c3d-4f97-a6e1-9d2b7c4f1a30, name: "Bike lights", description: "", kind: WISH, reserved: false, capabilities: [CAN_RESERVE] }, { id: a93c7d10-6e4b-48f2-b5a8-1f0e3d9c2b64, name: "Cycling gloves", description: "Size M", kind: SUGGESTION, reserved: true, capabilities: [] }], page: { total: 2, limit: 50, offset: 0 }, capabilities: [CAN_SUGGEST] }
+              schema: { $ref: "#/components/schemas/WishlistItemsResponse" }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The limit or the offset is out of range." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden", description: "userId is the signed-in user's own id." }
+        "404": { $ref: "#/components/responses/NotFound", description: "User does not exist or is not a friend of the signed-in user; the two are not told apart." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+    post:
+      tags: [Wishlists]
+      operationId: createWishlistItem
+      summary: Add a wish or suggestion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              wish:
+                summary: A wish on the own list; a suggestion has the userId of a friend and kind SUGGESTION
+                value: { userId: 7c0e2a3e-5b1d-4c7a-9a55-0d9f4c2e8b11, name: "Trail running shoes", description: "Size 42, any colour.", kind: WISH }
+            schema:
+              type: object
+              required: [userId, name, description, kind]
+              properties:
+                userId: { type: string }
+                name: { type: string, minLength: 1, maxLength: 100 }
+                description: { type: string, maxLength: 500 }
+                kind: { $ref: "#/components/schemas/WishlistItemKind" }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "201": { description: Wishlist item created. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden", description: "A wish for somebody else, or a suggestion for oneself." }
+        "404": { $ref: "#/components/responses/NotFound", description: "The owner of the list does not exist or is not a friend of the user; the two are not told apart." }
+        "409": { $ref: "#/components/responses/Conflict", description: "The list has 200 wishes or 100 suggestions already." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /wishlist-items/{itemId}:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    put:
+      tags: [Wishlists]
+      operationId: updateWishlistItem
+      summary: Update a wish or suggestion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              newText:
+                summary: A new name and description
+                value: { name: "Trail running shoes", description: "Size 43 now." }
+            schema:
+              type: object
+              required: [name, description]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                description: { type: string, maxLength: 500 }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Item updated. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The item does not exist or was not added by the user." }
+        "409": { $ref: "#/components/responses/Conflict", description: "Item cannot be edited, including a reserved suggestion." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+    delete:
+      tags: [Wishlists]
+      operationId: deleteWishlistItem
+      summary: Delete a wish or suggestion
+      description: Existing reservations remain visible to their reserver and can still be cancelled or confirmed; their date cannot be changed.
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Item deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The item does not exist or was not added by the user." }
+        "409": { $ref: "#/components/responses/Conflict", description: "The item is a suggestion that is reserved." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /wishlist-items/{itemId}/reservations:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    post:
+      tags: [Reservations]
+      operationId: reserveWishlistItem
+      summary: Reserve a friend's wishlist item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              handover:
+                summary: The day the gift is to be handed over
+                value: { date: "2027-01-15" }
+            schema:
+              type: object
+              required: [date]
+              properties:
+                date: { $ref: "#/components/schemas/Date" }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Item reserved. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The item does not exist, is not on the list of a friend, or the reservation is not the user's." }
+        "409": { $ref: "#/components/responses/Conflict", description: "Item already has an ACTIVE or PENDING reservation, or the user has 100 live reservations already." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /wishlist-items/{itemId}/reservations/{reservationId}:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+      - name: reservationId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [Reservations]
+      operationId: updateWishlistReservationDate
+      summary: Change reservation handover date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              newDate:
+                summary: A later handover day
+                value: { date: "2027-01-22" }
+            schema:
+              type: object
+              required: [date]
+              properties:
+                date: { $ref: "#/components/schemas/Date" }
+      responses:
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Reservation date changed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The item does not exist, is not on the list of a friend, or the reservation is not the user's." }
+        "409": { $ref: "#/components/responses/Conflict", description: "Reservation cannot be changed, including when its wishlist item was deleted." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+    delete:
+      tags: [Reservations]
+      operationId: cancelWishlistReservation
+      summary: Cancel a reservation
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Reservation cancelled and item freed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The item does not exist, is not on the list of a friend, or the reservation is not the user's." }
+        "409": { $ref: "#/components/responses/Conflict", description: "The reservation is cancelled or expired." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /reservations:
+    get:
+      tags: [Reservations]
+      operationId: getReservations
+      summary: List the signed-in user's reservations
+      parameters:
+        - name: status
+          in: query
+          required: true
+          schema: { $ref: "#/components/schemas/ReservationFilter" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "200":
+          description: A page of the reservations owned by the signed-in user, by handover date.
+          content:
+            application/json:
+              examples:
+                twoReservations:
+                  summary: One that is waiting for the handover and one that can be confirmed
+                  value: { reservations: [{ id: e4b2f6a8-7d19-4c35-8a0e-3b5c9d1f7e22, wishlistItemId: 5e8a1b42-0c3d-4f97-a6e1-9d2b7c4f1a30, name: "Bike lights", description: "", date: "2027-01-15", status: ACTIVE, capabilities: [CAN_CHANGE_DATE, CAN_CANCEL], recipient: { name: Ola, color: PEACH } }, { id: a93c7d10-6e4b-48f2-b5a8-1f0e3d9c2b64, wishlistItemId: a93c7d10-6e4b-48f2-b5a8-1f0e3d9c2b64, name: "Cycling gloves", description: "Size M", date: "2027-01-10", status: PENDING, capabilities: [CAN_CHANGE_DATE, CAN_CANCEL, CAN_CONFIRM], recipient: { name: Ola, color: PEACH } }], page: { total: 2, limit: 50, offset: 0 } }
+              schema: { $ref: "#/components/schemas/ReservationsResponse" }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The status, the limit or the offset is not valid." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /wishlist-items/{itemId}/reservations/{reservationId}/confirm:
+    put:
+      tags: [Reservations]
+      operationId: confirmWishlistReservation
+      summary: Confirm a gift handover
+      parameters:
+        - $ref: "#/components/parameters/ItemId"
+        - name: reservationId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "204": { description: Reservation converted to a gift and removed from the wishlist. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound", description: "The reservation does not exist or is not the user's." }
+        "409": { $ref: "#/components/responses/Conflict", description: "Confirmation is before the handover date or reservation is not confirmable." }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /gifts:
+    get:
+      tags: [Gift history]
+      operationId: getGifts
+      summary: Get the signed-in user's gift history
+      description: Newest first, one page at a time.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "200":
+          description: A page of the gifts given and received by the signed-in user.
+          content:
+            application/json:
+              examples:
+                givenAndReceived:
+                  summary: A gift given, and one received from an account that was deleted since
+                  value: { gifts: [{ id: e4b2f6a8-7d19-4c35-8a0e-3b5c9d1f7e22, direction: GIVEN, otherPersonName: Ola, name: "Bike lights", description: "", date: "2026-12-20" }, { id: 5e8a1b42-0c3d-4f97-a6e1-9d2b7c4f1a30, direction: RECEIVED, otherPersonName: "", name: Book, description: "Paperback", date: "2026-11-02" }], page: { total: 2, limit: 50, offset: 0 } }
+              schema: { $ref: "#/components/schemas/GiftsResponse" }
+        "400": { $ref: "#/components/responses/BadRequest", description: "The limit or the offset is out of range." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboard
+      summary: Get dashboard counts and friends
+      responses:
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "200":
+          description: Dashboard data; counts do not reveal secret suggestions.
+          content:
+            application/json:
+              examples:
+                summary:
+                  summary: Friends with the number of their wishes
+                  value: { friends: [{ id: 5e8a1b42-0c3d-4f97-a6e1-9d2b7c4f1a30, name: Ola, color: PEACH, bio: Cyclist., wishCount: 4 }], wishlistCount: 2, reservationCount: 1 }
+              schema: { $ref: "#/components/schemas/DashboardResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+components:
+  headers:
+    RequestId:
+      description: Identifies the request in the logs of the server; the value of the same header of the request when it is acceptable, a new one otherwise.
+      schema: { type: string, minLength: 1, maxLength: 64 }
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Login token, valid for 30 days; there are no refresh tokens.
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: How many items a page holds, 50 when left out.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: How many items to skip, 0 when left out.
+      schema: { type: integer, minimum: 0, maximum: 100000, default: 0 }
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    RequestId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    BadRequest:
+      description: The request does not match the contract, for instance a missing or malformed body, a field of the wrong type or out of range, or a parameter that is not valid.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Bad Request" }
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, invalid, or expired bearer token. The client should discard its token and ask for credentials again.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Unauthorized" }
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: The request is not allowed for the signed-in user.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Forbidden" }
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: The resource does not exist, or is not visible to the user; the two are not told apart.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Not Found" }
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: The request conflicts with the current state.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Conflict" }
+          schema: { $ref: "#/components/schemas/Error" }
+    Gone:
+      description: The resource has expired.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Gone" }
+          schema: { $ref: "#/components/schemas/Error" }
+    InvalidOrExpiredToken:
+      description: Token is unknown or expired; the user has to ask for a new link.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    PayloadTooLarge:
+      description: The body is larger than 64 KiB.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Request Entity Too Large" }
+          schema: { $ref: "#/components/schemas/Error" }
+    TooManyRequests:
+      description: Too many attempts; the Retry-After header tells when to try again, in seconds.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+        Retry-After:
+          description: Seconds to wait before the next try.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Too Many Requests" }
+          schema: { $ref: "#/components/schemas/Error" }
+    InternalServerError:
+      description: The server failed; the details are in its log, which can be found by the request id.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Internal Server Error" }
+          schema: { $ref: "#/components/schemas/Error" }
+    ServiceUnavailable:
+      description: The database did not answer in time; the Retry-After header tells when to try again, in seconds.
+      headers:
+        X-Request-Id: { $ref: "#/components/headers/RequestId" }
+        Retry-After:
+          description: Seconds to wait before the next try.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          examples:
+            error:
+              value: { error: "Service Unavailable" }
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      description: The body of every error response. The text is the name of the HTTP status, not a message for the user.
+      required: [error]
+      properties:
+        error: { type: string }
+        code:
+          type: string
+          enum: [WRONG_PASSWORD]
+          description: Present only where an operation says so, to tell apart cases that share a status.
+    Date:
+      type: string
+      format: date
+      pattern: '^\d{4}-\d{2}-\d{2}$'
+      description: Planned handover date, today through six calendar months ahead, in Europe/Warsaw.
+    Color:
+      type: string
+      enum: [SAGE, PEACH, LAVENDER, BLUE, PINK, MINT, YELLOW, CORAL]
+    WishlistItemKind:
+      type: string
+      enum: [WISH, SUGGESTION]
+    ReservationFilter:
+      type: string
+      enum: [ALL, ACTIVE, EXPIRED, CANCELLED]
+      description: ACTIVE includes PENDING reservations.
+    ReservationStatus:
+      type: string
+      enum: [ACTIVE, PENDING, EXPIRED, CANCELLED]
+      description: ACTIVE through handover day; PENDING for the following three days; EXPIRED from day four.
+    User:
+      type: object
+      required: [id, name, color]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        color: { $ref: "#/components/schemas/Color" }
+    Friend:
+      type: object
+      required: [id, name, color, bio]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        color: { $ref: "#/components/schemas/Color" }
+        bio: { type: string }
+    UserProfile:
+      allOf:
+        - $ref: "#/components/schemas/Friend"
+    DashboardFriend:
+      allOf:
+        - $ref: "#/components/schemas/Friend"
+        - type: object
+          required: [wishCount]
+          properties:
+            wishCount: { type: integer, minimum: 0 }
+    PageInfo:
+      type: object
+      description: Which part of a list the response holds, and how long the whole list is.
+      required: [total, limit, offset]
+      properties:
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        offset: { type: integer, minimum: 0, maximum: 100000 }
+    DashboardResponse:
+      type: object
+      required: [friends, wishlistCount, reservationCount]
+      properties:
+        friends:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardFriend" }
+        wishlistCount: { type: integer, minimum: 0 }
+        reservationCount: { type: integer, minimum: 0 }
+    FriendCapability:
+      type: string
+      enum: [CAN_REMOVE]
+    FriendRequestsCapability:
+      type: string
+      enum: [CAN_INVITE]
+    ReceivedRequestCapability:
+      type: string
+      enum: [CAN_ACCEPT, CAN_DECLINE]
+    SentRequestCapability:
+      type: string
+      enum: [CAN_CANCEL]
+    WishlistCapability:
+      type: string
+      enum: [CAN_ADD_WISH, CAN_SUGGEST]
+    WishlistItemCapability:
+      type: string
+      enum: [CAN_EDIT, CAN_DELETE, CAN_RESERVE]
+    ReservationCapability:
+      type: string
+      enum: [CAN_CHANGE_DATE, CAN_CANCEL, CAN_CONFIRM]
+    ListedFriend:
+      allOf:
+        - $ref: "#/components/schemas/Friend"
+        - type: object
+          required: [capabilities]
+          properties:
+            capabilities:
+              type: array
+              items: { $ref: "#/components/schemas/FriendCapability" }
+    FriendsResponse:
+      type: object
+      required: [friends, page]
+      properties:
+        friends:
+          type: array
+          items: { $ref: "#/components/schemas/ListedFriend" }
+        page: { $ref: "#/components/schemas/PageInfo" }
+    FriendRequestSent:
+      type: object
+      required: [id, email, capabilities]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        capabilities:
+          type: array
+          items: { $ref: "#/components/schemas/SentRequestCapability" }
+    FriendRequestReceived:
+      type: object
+      required: [id, user, capabilities]
+      properties:
+        id: { type: string }
+        user: { $ref: "#/components/schemas/Friend" }
+        capabilities:
+          type: array
+          items: { $ref: "#/components/schemas/ReceivedRequestCapability" }
+    FriendRequestsResponse:
+      type: object
+      required: [sent, received, page, capabilities]
+      properties:
+        sent:
+          type: array
+          items: { $ref: "#/components/schemas/FriendRequestSent" }
+        received:
+          type: array
+          items: { $ref: "#/components/schemas/FriendRequestReceived" }
+        page: { $ref: "#/components/schemas/PageInfo" }
+        capabilities:
+          type: array
+          items: { $ref: "#/components/schemas/FriendRequestsCapability" }
+    MyWishlistItem:
+      type: object
+      required: [id, name, description, kind, capabilities]
+      properties:
+        id: { type: string }
+        name: { type: string, maxLength: 100 }
+        description: { type: string, maxLength: 500 }
+        kind: { $ref: "#/components/schemas/WishlistItemKind" }
+        capabilities:
+          type: array
+          items: { $ref: "#/components/schemas/WishlistItemCapability" }
+    WishlistItem:
+      allOf:
+        - $ref: "#/components/schemas/MyWishlistItem"
+        - type: object
+          required: [reserved]
+          properties:
+            reserved: { type: boolean }
+    WishlistOwner:
+      type: object
+      required: [name, color, bio, receivedCount, givenCount]
+      properties:
+        name: { type: string }
+        color: { $ref: "#/components/schemas/Color" }
+        bio: { type: string }
+        receivedCount: { type: integer, minimum: 0 }
+        givenCount: { type: integer, minimum: 0 }
+    MyWishlistResponse:
+      type: object
+      required: [items, page, capabilities]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MyWishlistItem" }
+        page: { $ref: "#/components/schemas/PageInfo" }
+        capabilities:
+          type: array
+          items: { $ref: "#/components/schemas/WishlistCapability" }
+    WishlistItemsResponse:
+      type: object
+      required: [owner, items, page, capabilities]
+      properties:
+        owner: { $ref: "#/components/schemas/WishlistOwner" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WishlistItem" }
+        page: { $ref: "#/components/schemas/PageInfo" }
+        capabilities:
+          type: array
+          items: { $ref: "#/components/schemas/WishlistCapability" }
+    ReservationRecipient:
+      type: object
+      required: [name, color]
+      properties:
+        name: { type: string }
+        color: { $ref: "#/components/schemas/Color" }
+    Reservation:
+      type: object
+      required: [id, wishlistItemId, name, description, date, status, capabilities, recipient]
+      properties:
+        id: { type: string }
+        wishlistItemId: { type: string }
+        name: { type: string }
+        description: { type: string }
+        date: { $ref: "#/components/schemas/Date" }
+        status: { $ref: "#/components/schemas/ReservationStatus" }
+        capabilities:
+          type: array
+          items: { $ref: "#/components/schemas/ReservationCapability" }
+        recipient: { $ref: "#/components/schemas/ReservationRecipient" }
+    ReservationsResponse:
+      type: object
+      required: [reservations, page]
+      properties:
+        reservations:
+          type: array
+          items: { $ref: "#/components/schemas/Reservation" }
+        page: { $ref: "#/components/schemas/PageInfo" }
+    GiftDirection:
+      type: string
+      enum: [GIVEN, RECEIVED]
+    Gift:
+      type: object
+      required: [id, direction, otherPersonName, name, description, date]
+      properties:
+        id: { type: string }
+        direction: { $ref: "#/components/schemas/GiftDirection" }
+        otherPersonName: { type: string, description: Empty when the other account was deleted. }
+        name: { type: string }
+        description: { type: string }
+        date: { $ref: "#/components/schemas/Date" }
+    GiftsResponse:
+      type: object
+      required: [gifts, page]
+      properties:
+        gifts:
+          type: array
+          items: { $ref: "#/components/schemas/Gift" }
+        page: { $ref: "#/components/schemas/PageInfo" }
+security:
+  - bearerAuth: []

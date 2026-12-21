@@ -2,7 +2,6 @@ package pl.szczeliniak.gifter.adapters.http
 
 import io.vertx.core.Vertx
 import io.vertx.core.http.HttpMethod
-import io.vertx.core.json.JsonObject
 import io.vertx.ext.web.Router
 import io.vertx.junit5.VertxExtension
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -23,17 +22,17 @@ class SwaggerUiIntegrationTest {
       vertx
         .createHttpServer()
         .requestHandler(router)
-        .listen(0)
+        .listen(0, TEST_HOST)
         .awaitResult()
         .actualPort()
   }
 
   @Test
   fun `serves the specification`(vertx: Vertx) {
-    val (status, body) = httpCall(vertx = vertx, port = port, path = "/openapi.json")
+    val (status, body) = httpCall(vertx = vertx, port = port, path = "/openapi.yaml")
 
     assertEquals(200, status)
-    assertEquals("Gifter API", JsonObject(body).getJsonObject("info").getString("title"))
+    assertTrue(body.contains("title: Gifter API"), body)
   }
 
   @Test
@@ -50,7 +49,7 @@ class SwaggerUiIntegrationTest {
     val (status, body) = httpCall(vertx = vertx, port = port, path = "/swagger-ui/swagger-initializer.js")
 
     assertEquals(200, status)
-    assertTrue(body.contains("url: \"../openapi.json\""), body)
+    assertTrue(body.contains("url: \"../openapi.yaml\""), body)
   }
 
   @Test

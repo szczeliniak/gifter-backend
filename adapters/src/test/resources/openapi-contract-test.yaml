@@ -1,0 +1,60 @@
+openapi: 3.1.0
+info: { title: Contract check test, version: 1.0.0 }
+paths:
+  /things/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getThing
+      responses:
+        "200":
+          description: A thing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thing" }
+        "400": { $ref: "#/components/responses/Refused" }
+        "404": { $ref: "#/components/responses/Missing" }
+        "413": { $ref: "#/components/responses/Refused" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      operationId: deleteThing
+      responses:
+        "204": { description: Deleted. }
+components:
+  responses:
+    Missing:
+      description: No such thing.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Refused:
+      description: Not accepted.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: Try later.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    Named:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+    Thing:
+      allOf:
+        - $ref: "#/components/schemas/Named"
+        - type: object
+          required: [parts]
+          properties:
+            parts:
+              type: array
+              items: { $ref: "#/components/schemas/Named" }
+            extra: { type: object }

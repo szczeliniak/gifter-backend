@@ -9,11 +9,30 @@ mockk = "1.14.13"
 slf4j = "2.0.20"
 logback = "1.6.10"
 swagger-ui = "5.36.0"
+koin = "4.2.2"
+postgresql = "42.7.15"
+hikari = "7.1.0"
+flyway = "13.15.0"
+jdbi = "3.56.0"
+testcontainers = "2.0.5"
+angus-mail = "2.0.5"
+password4j = "1.8.4"
+lettuce = "7.9.0.RELEASE"
 
 [libraries]
 vertx-bom = { module = "io.vertx:vertx-stack-depchain", version.ref = "vertx" }
 vertx-launcher-application = { module = "io.vertx:vertx-launcher-application" }
 netty-resolver-dns-native-macos = { module = "io.netty:netty-resolver-dns-native-macos" }
+postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
+flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
+flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
+jdbi-core = { module = "org.jdbi:jdbi3-core", version.ref = "jdbi" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
+angus-mail = { module = "org.eclipse.angus:angus-mail", version.ref = "angus-mail" }
+lettuce = { module = "io.lettuce:lettuce-core", version.ref = "lettuce" }
+password4j = { module = "com.password4j:password4j", version.ref = "password4j" }
+koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 swagger-ui = { module = "org.webjars:swagger-ui", version.ref = "swagger-ui" }
 vertx-openapi = { module = "io.vertx:vertx-openapi" }
 vertx-web-openapi-router = { module = "io.vertx:vertx-web-openapi-router" }
@@ -25,8 +44,9 @@ mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+ktlint-gradle-plugin = { module = "org.jlleitschuh.gradle:ktlint-gradle", version.ref = "ktlint-plugin" }
+kover-gradle-plugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
+
 [plugins]
-kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
-ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin" }
-kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

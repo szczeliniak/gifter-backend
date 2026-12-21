@@ -5,36 +5,88 @@ import io.vertx.core.json.JsonObject
 import io.vertx.ext.web.Router
 import io.vertx.ext.web.RoutingContext
 import org.slf4j.LoggerFactory
+import pl.szczeliniak.gifter.adapters.isDatabaseTimeout
+import pl.szczeliniak.gifter.adapters.sqlState
+import pl.szczeliniak.gifter.core.domain.ConflictException
+import pl.szczeliniak.gifter.core.domain.DomainException
+import pl.szczeliniak.gifter.core.domain.ForbiddenException
+import pl.szczeliniak.gifter.core.domain.GoneException
+import pl.szczeliniak.gifter.core.domain.InvalidInputException
+import pl.szczeliniak.gifter.core.domain.NotFoundException
+import pl.szczeliniak.gifter.core.domain.UnauthorizedException
 
-class HttpErrorHandler {
+private const val DATABASE_RETRY_AFTER_SECONDS = "5"
+
+internal class HttpErrorHandler {
   private val logger = LoggerFactory.getLogger(HttpErrorHandler::class.java)
 
   fun register(router: Router) {
     (400..599).forEach { status -> router.errorHandler(status, ::handle) }
   }
 
-  private fun handle(context: RoutingContext) {
+  private fun handle(context: RoutingContext) = withRequestId(id = context.requestId()) { respond(context) }
+
+  private fun respond(context: RoutingContext) {
     if (context.response().headWritten()) {
       abort(context)
       return
     }
 
-    // An unhandled exception may reach the handler without an error status assigned
-    val status = context.statusCode().takeIf { it >= 400 } ?: 500
-    if (status >= 500) {
+    val status = refusalStatus(context) ?: context.statusCode().takeIf { it >= 400 } ?: 500
+    if (status == 503) {
+      logger.warn(
+        "Request {} {} not served: the database timed out ({})",
+        context.request().method(),
+        context.request().path(),
+        context.failure()?.let { sqlState(it) },
+      )
+    } else if (status >= 500) {
       logger.error("Request {} {} failed", context.request().method(), context.request().path(), context.failure())
     } else {
-      // The explicit type drops a Java annotation that is not on the compile classpath
       val failure: Throwable? = context.failure()
       failure?.let { logRejection(context = context, failure = it) }
     }
     context
       .response()
-      .setStatusCode(status)
-    context.json(JsonObject().put("error", HttpResponseStatus.valueOf(status).reasonPhrase()))
+      .statusCode = status
+    val body = JsonObject().put("error", HttpResponseStatus.valueOf(status).reasonPhrase())
+    (context.failure() as? InvalidInputException)?.code?.let { body.put("code", it.name) }
+    context.json(body)
   }
 
-  // For example a request that does not match the specification; the reason is carried by the cause
+  private fun refusalStatus(context: RoutingContext): Int? =
+    when (val failure = context.failure()) {
+      is DomainException -> statusOf(failure)
+      is TooManyRequestsException -> {
+        context.response().putHeader(
+          "Retry-After",
+          failure.retryAfter
+            .plusMillis(999)
+            .toSeconds()
+            .toString(),
+        )
+        429
+      }
+
+      else ->
+        if (failure != null && isDatabaseTimeout(failure)) {
+          context.response().putHeader("Retry-After", DATABASE_RETRY_AFTER_SECONDS)
+          503
+        } else {
+          null
+        }
+    }
+
+  private fun statusOf(error: DomainException): Int =
+    when (error) {
+      is InvalidInputException -> 400
+      is UnauthorizedException -> 401
+      is ForbiddenException -> 403
+      is NotFoundException -> 404
+      is ConflictException -> 409
+      is GoneException -> 410
+    }
+
   private fun logRejection(
     context: RoutingContext,
     failure: Throwable,
@@ -47,7 +99,6 @@ class HttpErrorHandler {
     )
   }
 
-  // The status and headers are already sent, so an error response is no longer possible
   private fun abort(context: RoutingContext) {
     logger.error(
       "Request {} {} failed after the response was started",
@@ -56,7 +107,6 @@ class HttpErrorHandler {
       context.failure(),
     )
     if (!context.response().ended()) {
-      // Breaking the stream tells the client that the response is incomplete
       context.response().reset()
     }
   }

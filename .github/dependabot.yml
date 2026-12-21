@@ -1,5 +1,12 @@
 version: 2
 updates:
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: gradle
     directory: /
     schedule:
@@ -13,6 +20,5 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # A new Java version has to be changed together with the Gradle toolchain and the CI setup
       - dependency-name: amazoncorretto
         update-types: ["version-update:semver-major"]

@@ -1,0 +1,7 @@
+vulnerabilities:
+  - id: CVE-2026-141596
+    statement: >-
+      libexpat of the Amazon Linux 2023 base image. The fix (2.11.0-1.amzn2023.0.2) is not in the package repository yet,
+      and the application and the JVM do not parse XML through the operating system library. Remove when the base image
+      has the fix.
+    expired_at: 2027-01-22

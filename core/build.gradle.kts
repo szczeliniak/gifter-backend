@@ -1,6 +1,9 @@
-// Domain, ports and use cases. Must stay free of framework dependencies.
+plugins {
+  id("gifter.kotlin-conventions")
+}
 
 dependencies {
   testImplementation(libs.junit.jupiter)
+  testImplementation(libs.mockk)
   testRuntimeOnly(libs.junit.platform.launcher)
 }

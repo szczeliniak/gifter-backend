@@ -19,21 +19,54 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: corretto
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       - run: ./gradlew check assemble
+      - name: Keep the test reports of a failed check
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-reports
+          path: "**/build/reports/tests"
+          if-no-files-found: ignore
+          retention-days: 7
 
-  image:
-    needs: check
+  scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      # The default builder cannot build images for more than one platform
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: 1
+          skip-dirs: .gradle,.kotlin,.idea,build,**/build
+
+  image:
+    needs: [check, scan]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4
+      - name: Build the image to scan
+        run: >-
+          docker buildx build --platform linux/amd64 --load --tag gifter:scan
+          --cache-from type=gha,scope=gifter
+          --cache-to type=gha,scope=gifter,mode=max,ignore-error=true .
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: gifter:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+          trivyignores: .trivyignore.yaml
       - name: Build and push to Docker Hub
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -53,4 +86,4 @@ jobs:
               args+=(--tag "$DOCKERHUB_USERNAME/gifter-backend:$tag")
             done
           fi
-          docker buildx build --platform linux/amd64,linux/arm64 "${args[@]}" .
+          docker buildx build --platform linux/amd64,linux/arm64 --cache-from type=gha,scope=gifter "${args[@]}" .
