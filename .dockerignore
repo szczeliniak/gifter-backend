@@ -1,0 +1,11 @@
+.git
+.github
+.claude
+.gradle
+.kotlin
+.idea
+.vertx
+.DS_Store
+**/.DS_Store
+**/build
+out

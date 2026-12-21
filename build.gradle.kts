@@ -1,72 +1,47 @@
-import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
-import org.gradle.api.tasks.testing.logging.TestLogEvent.*
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED
+import org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED
+import org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
 plugins {
-  kotlin ("jvm") version "2.2.20"
-  application
-  id("com.gradleup.shadow") version "9.6.1"
+  base
+  alias(libs.plugins.kotlin.jvm) apply false
+  alias(libs.plugins.shadow) apply false
+  alias(libs.plugins.ktlint)
+  alias(libs.plugins.kover)
 }
 
-group = "pl.szczeliniak"
-version = "1.0.0-SNAPSHOT"
-
-repositories {
-  mavenCentral()
-}
-
-val vertxVersion = "5.2.5"
-val junitJupiterVersion = "5.9.1"
-
-val mainVerticleName = "pl.szczeliniak.gifter.MainVerticle"
-val launcherClassName = "io.vertx.launcher.application.VertxApplication"
-
-application {
-  mainClass.set(launcherClassName)
-}
-
+// Coverage is measured across all modules, so tests of one module also count for the code of another
 dependencies {
-  implementation(platform("io.vertx:vertx-stack-depchain:$vertxVersion"))
-  implementation("io.vertx:vertx-launcher-application")
-  implementation("io.vertx:vertx-lang-kotlin")
-  testImplementation("io.vertx:vertx-junit5")
-  testImplementation("org.junit.jupiter:junit-jupiter:$junitJupiterVersion")
-  testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+  subprojects.forEach { kover(project(it.path)) }
 }
 
-kotlin {
-  compilerOptions {
-    jvmTarget = JvmTarget.fromTarget("17")
-    languageVersion = KotlinVersion.fromVersion("2.0")
-    apiVersion = KotlinVersion.fromVersion("2.0")
+kover {
+  reports {
+    verify {
+      rule {
+        minBound(80)
+      }
+    }
   }
 }
 
-java {
-  sourceCompatibility = JavaVersion.VERSION_17
-  targetCompatibility = JavaVersion.VERSION_17
-}
+subprojects {
+  apply(plugin = "org.jetbrains.kotlin.jvm")
+  apply(plugin = "org.jlleitschuh.gradle.ktlint")
+  apply(plugin = "org.jetbrains.kotlinx.kover")
 
+  group = "pl.szczeliniak"
+  version = "1.0.0-SNAPSHOT"
 
-tasks.withType<ShadowJar> {
-  archiveClassifier.set("fat")
-  manifest {
-    attributes(mapOf("Main-Verticle" to mainVerticleName))
+  configure<KotlinJvmProjectExtension> {
+    jvmToolchain(25)
   }
-  filesMatching("META-INF/services/**") {
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
-  }
-  mergeServiceFiles()
-}
 
-tasks.withType<Test> {
-  useJUnitPlatform()
-  testLogging {
-    events = setOf(PASSED, SKIPPED, FAILED)
+  tasks.withType<Test> {
+    useJUnitPlatform()
+    testLogging {
+      events = setOf(PASSED, SKIPPED, FAILED)
+    }
   }
-}
-
-tasks.withType<JavaExec> {
-  args = listOf(mainVerticleName)
 }

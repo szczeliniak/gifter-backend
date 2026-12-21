@@ -1,0 +1,56 @@
+name: Check
+
+on:
+  push:
+    branches:
+      - "**"
+  release:
+    types:
+      - published
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew check assemble
+
+  image:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The default builder cannot build images for more than one platform
+      - uses: docker/setup-buildx-action@v4
+      - name: Build and push to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          tags=()
+          if [ "$GITHUB_EVENT_NAME" = release ]; then
+            tags=("$GITHUB_REF_NAME" latest)
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            tags=(main)
+          fi
+          args=()
+          if [ "${#tags[@]}" -gt 0 ]; then
+            echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+            args+=(--push)
+            for tag in "${tags[@]}"; do
+              args+=(--tag "$DOCKERHUB_USERNAME/gifter-backend:$tag")
+            done
+          fi
+          docker buildx build --platform linux/amd64,linux/arm64 "${args[@]}" .
