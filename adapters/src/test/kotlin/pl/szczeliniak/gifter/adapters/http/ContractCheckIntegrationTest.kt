@@ -88,14 +88,15 @@ class ContractCheckIntegrationTest {
   @Test
   fun `checks responses against the contract of the web application`(vertx: Vertx) {
     val check = ContractCheck(vertx = vertx)
-    val friend = """"id":"1","name":"Ala","color":"SAGE","bio":"""""
+    val friend = """"id":"1","name":"Ala","email":"ala@example.com","color":"SAGE","bio":"""""
 
     val page = """"page":{"total":1,"limit":50,"offset":0}"""
     check.verify(operationId = "getFriends", result = ok("""{"friends":[{$friend,"capabilities":["CAN_REMOVE"]}],$page}"""))
 
     listOf(
       """{"friends":[{$friend,"capabilities":["CAN_FLY"]}],$page}""",
-      """{"friends":[{$friend,"capabilities":[],"email":"a@b.pl"}],$page}""",
+      """{"friends":[{$friend,"capabilities":[],"phone":"123"}],$page}""",
+      """{"friends":[{"id":"1","name":"Ala","color":"SAGE","bio":"","capabilities":[]}],$page}""",
       """{"friends":[{$friend,"capabilities":[]}]}""",
     ).forEach {
       assertThrows(AssertionError::class.java, { check.verify(operationId = "getFriends", result = ok(it)) }, it)

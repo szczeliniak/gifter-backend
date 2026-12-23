@@ -34,8 +34,8 @@ class DashboardServiceTest {
 
   @Test
   fun `counts wishes of the person and of each friend, and the live reservations`() {
-    val ola = Person(id = UUID.randomUUID(), name = "Ola", color = Color.MINT, bio = "Hej")
-    val ela = Person(id = UUID.randomUUID(), name = "Ela", color = Color.PINK, bio = "")
+    val ola = Person(id = UUID.randomUUID(), name = "Ola", email = "ola@example.com", color = Color.MINT, bio = "Hej")
+    val ela = Person(id = UUID.randomUUID(), name = "Ela", email = "ela@example.com", color = Color.PINK, bio = "")
     every { friends.friendsOf(userId) } returns listOf(ela, ola)
     every { items.wishCountsOfFriends(userId) } returns mapOf(ola.id to 3)
     every { items.wishCount(userId) } returns 4

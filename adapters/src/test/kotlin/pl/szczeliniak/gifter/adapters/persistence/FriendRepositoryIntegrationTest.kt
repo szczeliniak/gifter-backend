@@ -112,7 +112,12 @@ class FriendRepositoryIntegrationTest {
     assertEquals(listOf(second, first), friends.requestsSentBy(ala.id))
     val received = friends.requestsReceivedBy(email = ola.email, request = EVERYTHING)
     assertEquals(
-      listOf(ReceivedFriendRequest(id = first.id, sender = Person(id = ala.id, name = ala.name, color = ala.color, bio = ala.bio))),
+      listOf(
+        ReceivedFriendRequest(
+          id = first.id,
+          sender = Person(id = ala.id, name = ala.name, email = ala.email, color = ala.color, bio = ala.bio),
+        ),
+      ),
       received.items,
     )
     assertEquals(1, received.total)
@@ -307,7 +312,10 @@ class FriendRepositoryIntegrationTest {
     val names = friends.friendsOf(ala.id).map { it.name }
 
     assertEquals(listOf("Adam", "Łukasz", "ola", "Zofia"), names)
-    assertEquals(listOf(Person(id = ala.id, name = ala.name, color = ala.color, bio = ala.bio)), friends.friendsOf(adam.id))
+    assertEquals(
+      listOf(Person(id = ala.id, name = ala.name, email = ala.email, color = ala.color, bio = ala.bio)),
+      friends.friendsOf(adam.id),
+    )
     assertEquals(emptyList<Person>(), friends.friendsOf(stranger.id).filter { it.name == "Adam" })
   }
 

@@ -42,7 +42,7 @@ class GetFriendRequestsHandlerIntegrationTest {
 
   @Test
   fun `lists the requests with what the user may do`() {
-    val sender = Person(id = UUID.randomUUID(), name = "Ola", color = Color.PINK, bio = "Hej")
+    val sender = Person(id = UUID.randomUUID(), name = "Ola", email = "ola@example.com", color = Color.PINK, bio = "Hej")
     val asked = PageRequest(limit = 50, offset = 0)
     every { requests.requests(userId = userId, request = asked) } returns
       FriendRequests(

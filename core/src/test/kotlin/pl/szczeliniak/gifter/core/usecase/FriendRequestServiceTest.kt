@@ -59,7 +59,10 @@ class FriendRequestServiceTest {
       Page(
         items =
           listOf(
-            ReceivedFriendRequest(id = UUID.randomUUID(), sender = Person(id = other.id, name = "Ola", color = Color.PINK, bio = "Hej")),
+            ReceivedFriendRequest(
+              id = UUID.randomUUID(),
+              sender = Person(id = other.id, name = "Ola", email = "ola@example.com", color = Color.PINK, bio = "Hej"),
+            ),
           ),
         total = 21,
         request = request,

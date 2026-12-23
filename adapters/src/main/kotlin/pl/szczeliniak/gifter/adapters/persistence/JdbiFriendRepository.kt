@@ -45,7 +45,7 @@ class JdbiFriendRepository(
       it
         .createQuery(
           """
-          SELECT id AS user_id, name, color, bio FROM users
+          SELECT id AS user_id, name, email, color, bio FROM users
           WHERE id IN (
             SELECT user_high FROM friendships WHERE user_low = :id
             UNION ALL
@@ -175,7 +175,7 @@ class JdbiFriendRepository(
     jdbi.paged(
       sql =
         """
-        SELECT r.id, u.id AS user_id, u.name, u.color, u.bio, count(*) OVER() AS total_count
+        SELECT r.id, u.id AS user_id, u.name, u.email, u.color, u.bio, count(*) OVER() AS total_count
         FROM friend_requests r JOIN users u ON u.id = r.sender_id
         WHERE r.recipient_email = :email
         ORDER BY r.created_at DESC, r.id
@@ -288,6 +288,7 @@ class JdbiFriendRepository(
     Person(
       id = rows.getObject("user_id", UUID::class.java),
       name = rows.getString("name"),
+      email = rows.getString("email"),
       color = Color.valueOf(rows.getString("color")),
       bio = rows.getString("bio"),
     )

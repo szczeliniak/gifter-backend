@@ -294,7 +294,7 @@ the user out everywhere, confirms the address and voids the other reset links. `
 signs the user out everywhere and voids pending reset links.
 
 A signed-in user reads and changes only their own profile: any other id is `403`. The profile has a `name`, a `color`
-and a `bio`, which friends see. The email address is not part of it and cannot be changed.
+and a `bio`, which friends see. The email address is not part of it and cannot be changed; friends see it in their own lists (friends, dashboard, owner of a wishlist).
 
 `deleteUser` deletes the account in one step: the logins, the friendships, the invitations sent and those
 addressed to the account's address, the wishlist, the suggestions the user made on other lists, the user's reservations
@@ -662,7 +662,7 @@ password.
 #### `getFriends`
 
 `GET /api/friends`, signed in. **Query:** `limit`, `offset` (section 4, Paging). **Answer:** `200` with `friends` (each
-a friend: `id`, `name`, `color`, `bio`, `capabilities`) and `page`.
+a friend: `id`, `name`, `email`, `color`, `bio`, `capabilities`) and `page`.
 
 **What it does:** lists the friends of the user by name in the order of Polish, then by identifier. Every friend has
 `CAN_REMOVE`.
@@ -818,7 +818,7 @@ the answer has `CAN_ADD_WISH`.
 #### `getWishlist`
 
 `GET /api/wishlist-items`, signed in. **Query:** `userId` (required), `limit`, `offset`. **Answer:** `200` with
-`owner` (`name`, `color`, `bio`, `receivedCount`, `givenCount`), `items` (each with `reserved`), `page` and
+`owner` (`name`, `email`, `color`, `bio`, `receivedCount`, `givenCount`), `items` (each with `reserved`), `page` and
 `capabilities`.
 
 **What it does:** shows the list of a friend: wishes and suggestions, oldest first. `reserved` says whether the item has
@@ -1026,7 +1026,7 @@ the reservation, the date, the direction, and `otherPersonName` as it is now: em
 
 #### `getDashboard`
 
-`GET /api/dashboard`, signed in. **Answer:** `200` with `friends` (each with `wishCount`), `wishlistCount` and
+`GET /api/dashboard`, signed in. **Answer:** `200` with `friends` (each with `email` and `wishCount`), `wishlistCount` and
 `reservationCount`.
 
 **What it does:** summarises the user's account in one call. Only wishes are counted, never suggestions, so no count

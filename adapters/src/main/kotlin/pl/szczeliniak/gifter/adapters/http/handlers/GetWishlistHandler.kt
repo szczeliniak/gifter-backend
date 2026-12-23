@@ -34,6 +34,7 @@ class GetWishlistHandler(
     val owner =
       JsonObject()
         .put("name", list.owner.name)
+        .put("email", list.owner.email)
         .put("color", list.owner.color.name)
         .put("bio", list.owner.bio)
         .put("receivedCount", list.receivedCount)

@@ -6,11 +6,12 @@ import java.util.UUID
 data class Person(
   val id: UUID,
   val name: String,
+  val email: String,
   val color: Color,
   val bio: String,
 )
 
-fun User.toPerson() = Person(id = id, name = name, color = color, bio = bio)
+fun User.toPerson() = Person(id = id, name = name, email = email, color = color, bio = bio)
 
 data class FriendRequest(
   val id: UUID,

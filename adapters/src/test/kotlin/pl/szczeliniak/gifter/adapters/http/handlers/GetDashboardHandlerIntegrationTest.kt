@@ -31,7 +31,13 @@ class GetDashboardHandlerIntegrationTest {
   fun `answers with the friends and the counts`(vertx: Vertx) {
     every { dashboard.dashboard(userId) } returns
       Dashboard(
-        friends = listOf(FriendSummary(friend = Person(id = friendId, name = "Ola", color = Color.MINT, bio = "Hej"), wishCount = 3)),
+        friends =
+          listOf(
+            FriendSummary(
+              friend = Person(id = friendId, name = "Ola", email = "ola@example.com", color = Color.MINT, bio = "Hej"),
+              wishCount = 3,
+            ),
+          ),
         wishlistCount = 4,
         reservationCount = 2,
       )
@@ -46,7 +52,7 @@ class GetDashboardHandlerIntegrationTest {
       )
 
     val expected =
-      """{"friends":[{"id":"$friendId","name":"Ola","color":"MINT","bio":"Hej","wishCount":3}],"wishlistCount":4,"reservationCount":2}"""
+      """{"friends":[{"id":"$friendId","name":"Ola","email":"ola@example.com","color":"MINT","bio":"Hej","wishCount":3}],"wishlistCount":4,"reservationCount":2}"""
     assertEquals(200, result.status)
     assertEquals(JsonObject(expected), JsonObject(result.body))
     verify(exactly = 1) { authentication.authenticate(Secret("token-1")) }

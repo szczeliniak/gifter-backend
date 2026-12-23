@@ -344,7 +344,7 @@ paths:
               examples:
                 twoFriends:
                   summary: Friends by name, each with what can be done
-                  value: { friends: [{ id: 2f6b8d34-91c4-4e0a-b7d2-5a3e1c9d0f47, name: Bartek, color: BLUE, bio: "", capabilities: [CAN_REMOVE] }, { id: c1d5e7a9-3b24-4f68-8e0d-6a7b9c2d4e13, name: Ola, color: PEACH, bio: "Cyclist.", capabilities: [CAN_REMOVE] }], page: { total: 2, limit: 50, offset: 0 } }
+                  value: { friends: [{ id: 2f6b8d34-91c4-4e0a-b7d2-5a3e1c9d0f47, name: Bartek, email: bartek@example.com, color: BLUE, bio: "", capabilities: [CAN_REMOVE] }, { id: c1d5e7a9-3b24-4f68-8e0d-6a7b9c2d4e13, name: Ola, email: ola@example.com, color: PEACH, bio: "Cyclist.", capabilities: [CAN_REMOVE] }], page: { total: 2, limit: 50, offset: 0 } }
               schema: { $ref: "#/components/schemas/FriendsResponse" }
         "400": { $ref: "#/components/responses/BadRequest", description: "The limit or the offset is out of range." }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -502,7 +502,7 @@ paths:
               examples:
                 wishAndSuggestion:
                   summary: A wish that is free and a suggestion of the user that is reserved
-                  value: { owner: { name: Ola, color: PEACH, bio: Cyclist., receivedCount: 3, givenCount: 5 }, items: [{ id: 5e8a1b42-0c3d-4f97-a6e1-9d2b7c4f1a30, name: "Bike lights", description: "", kind: WISH, reserved: false, capabilities: [CAN_RESERVE] }, { id: a93c7d10-6e4b-48f2-b5a8-1f0e3d9c2b64, name: "Cycling gloves", description: "Size M", kind: SUGGESTION, reserved: true, capabilities: [] }], page: { total: 2, limit: 50, offset: 0 }, capabilities: [CAN_SUGGEST] }
+                  value: { owner: { name: Ola, email: ola@example.com, color: PEACH, bio: Cyclist., receivedCount: 3, givenCount: 5 }, items: [{ id: 5e8a1b42-0c3d-4f97-a6e1-9d2b7c4f1a30, name: "Bike lights", description: "", kind: WISH, reserved: false, capabilities: [CAN_RESERVE] }, { id: a93c7d10-6e4b-48f2-b5a8-1f0e3d9c2b64, name: "Cycling gloves", description: "Size M", kind: SUGGESTION, reserved: true, capabilities: [] }], page: { total: 2, limit: 50, offset: 0 }, capabilities: [CAN_SUGGEST] }
               schema: { $ref: "#/components/schemas/WishlistItemsResponse" }
         "400": { $ref: "#/components/responses/BadRequest", description: "The limit or the offset is out of range." }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -742,7 +742,7 @@ paths:
               examples:
                 summary:
                   summary: Friends with the number of their wishes
-                  value: { friends: [{ id: 5e8a1b42-0c3d-4f97-a6e1-9d2b7c4f1a30, name: Ola, color: PEACH, bio: Cyclist., wishCount: 4 }], wishlistCount: 2, reservationCount: 1 }
+                  value: { friends: [{ id: 5e8a1b42-0c3d-4f97-a6e1-9d2b7c4f1a30, name: Ola, email: ola@example.com, color: PEACH, bio: Cyclist., wishCount: 4 }], wishlistCount: 2, reservationCount: 1 }
               schema: { $ref: "#/components/schemas/DashboardResponse" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
@@ -951,8 +951,9 @@ components:
       allOf:
         - $ref: "#/components/schemas/Friend"
         - type: object
-          required: [wishCount]
+          required: [email, wishCount]
           properties:
+            email: { type: string }
             wishCount: { type: integer, minimum: 0 }
     PageInfo:
       type: object
@@ -996,8 +997,9 @@ components:
       allOf:
         - $ref: "#/components/schemas/Friend"
         - type: object
-          required: [capabilities]
+          required: [email, capabilities]
           properties:
+            email: { type: string }
             capabilities:
               type: array
               items: { $ref: "#/components/schemas/FriendCapability" }
@@ -1061,9 +1063,10 @@ components:
             reserved: { type: boolean }
     WishlistOwner:
       type: object
-      required: [name, color, bio, receivedCount, givenCount]
+      required: [name, email, color, bio, receivedCount, givenCount]
       properties:
         name: { type: string }
+        email: { type: string }
         color: { $ref: "#/components/schemas/Color" }
         bio: { type: string }
         receivedCount: { type: integer, minimum: 0 }

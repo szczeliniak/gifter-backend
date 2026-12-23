@@ -91,7 +91,7 @@ class WishlistServiceTest {
 
     val list = service.friendList(userId = userId, ownerId = "$friendId", request = request)
 
-    assertEquals(Person(id = friendId, name = "F", color = Color.PINK, bio = ""), list.owner)
+    assertEquals(Person(id = friendId, name = "F", email = "f@example.com", color = Color.PINK, bio = ""), list.owner)
     assertEquals(
       Page(
         items = listOf(ListedItem(item = theirs, reserved = false), ListedItem(item = suggestion, reserved = true)),

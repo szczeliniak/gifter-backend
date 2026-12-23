@@ -39,11 +39,15 @@ class GetFriendsHandlerIntegrationTest {
   fun `lists the friends, each of whom can be removed`() {
     val first = PageRequest(limit = 50, offset = 0)
     every { friends.friends(userId = userId, request = first) } returns
-      Page(items = listOf(Person(id = friendId, name = "Ola", color = Color.MINT, bio = "Hej")), total = 1, request = first)
+      Page(
+        items = listOf(Person(id = friendId, name = "Ola", email = "ola@example.com", color = Color.MINT, bio = "Hej")),
+        total = 1,
+        request = first,
+      )
 
     val result = api.call(operationId = "getFriends", path = "/friends")
 
-    val friend = """{"id":"$friendId","name":"Ola","color":"MINT","bio":"Hej","capabilities":["CAN_REMOVE"]}"""
+    val friend = """{"id":"$friendId","name":"Ola","email":"ola@example.com","color":"MINT","bio":"Hej","capabilities":["CAN_REMOVE"]}"""
     val expected = """{"friends":[$friend],"page":{"total":1,"limit":50,"offset":0}}"""
     assertEquals(200, result.status)
     assertEquals(JsonObject(expected), JsonObject(result.body))

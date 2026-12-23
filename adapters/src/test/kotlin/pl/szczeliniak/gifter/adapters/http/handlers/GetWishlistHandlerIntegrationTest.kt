@@ -60,7 +60,7 @@ class GetWishlistHandlerIntegrationTest {
     val first = PageRequest(limit = 50, offset = 0)
     every { wishlist.friendList(userId = userId, ownerId = "$friendId", request = first) } returns
       FriendWishlist(
-        owner = Person(id = friendId, name = "Ola", color = Color.MINT, bio = "Hej"),
+        owner = Person(id = friendId, name = "Ola", email = "ola@example.com", color = Color.MINT, bio = "Hej"),
         receivedCount = 4,
         givenCount = 6,
         items =
@@ -83,7 +83,7 @@ class GetWishlistHandlerIntegrationTest {
     val items = body.getJsonArray("items").map { it as JsonObject }
     assertEquals(200, result.status)
     assertEquals(
-      JsonObject("""{"name":"Ola","color":"MINT","bio":"Hej","receivedCount":4,"givenCount":6}"""),
+      JsonObject("""{"name":"Ola","email":"ola@example.com","color":"MINT","bio":"Hej","receivedCount":4,"givenCount":6}"""),
       body.getJsonObject("owner"),
     )
     assertEquals(listOf("Książka", "Moja", "Zarezerwowana", "Cudza"), items.map { it.getString("name") })
@@ -104,7 +104,7 @@ class GetWishlistHandlerIntegrationTest {
     val request = PageRequest(limit = 2, offset = 8)
     every { wishlist.friendList(userId = userId, ownerId = "$friendId", request = request) } returns
       FriendWishlist(
-        owner = Person(id = friendId, name = "Ola", color = Color.MINT, bio = ""),
+        owner = Person(id = friendId, name = "Ola", email = "ola@example.com", color = Color.MINT, bio = ""),
         receivedCount = 0,
         givenCount = 0,
         items = Page(items = emptyList(), total = 8, request = request),

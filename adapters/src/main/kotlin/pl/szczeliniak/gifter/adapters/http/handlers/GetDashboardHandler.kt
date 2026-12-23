@@ -5,7 +5,7 @@ import io.vertx.core.json.JsonObject
 import io.vertx.ext.web.RoutingContext
 import pl.szczeliniak.gifter.adapters.http.OperationHandler
 import pl.szczeliniak.gifter.adapters.http.OperationResponse
-import pl.szczeliniak.gifter.adapters.http.person
+import pl.szczeliniak.gifter.adapters.http.personWithEmail
 import pl.szczeliniak.gifter.adapters.http.userId
 import pl.szczeliniak.gifter.core.port.inbound.DashboardUseCase
 
@@ -16,7 +16,7 @@ class GetDashboardHandler(
 
   override fun handle(context: RoutingContext): OperationResponse {
     val found = dashboard.dashboard(context.userId())
-    val friends = found.friends.map { person(it.friend).put("wishCount", it.wishCount) }
+    val friends = found.friends.map { personWithEmail(it.friend).put("wishCount", it.wishCount) }
     val body =
       JsonObject()
         .put("friends", JsonArray(friends))

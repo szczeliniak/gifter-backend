@@ -18,6 +18,8 @@ internal fun person(person: Person): JsonObject =
     .put("color", person.color.name)
     .put("bio", person.bio)
 
+internal fun personWithEmail(person: Person): JsonObject = person(person).put("email", person.email)
+
 internal fun capabilities(vararg names: String): JsonArray = JsonArray(names.toList())
 
 internal fun capabilities(vararg allowed: Pair<String, Boolean>): JsonArray = JsonArray(allowed.filter { it.second }.map { it.first })

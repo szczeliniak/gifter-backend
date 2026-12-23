@@ -29,7 +29,7 @@ class FriendServiceTest {
 
   @Test
   fun `lists the friends of the user`() {
-    val friends = listOf(Person(id = friendId, name = "Ola", color = Color.MINT, bio = "Hej"))
+    val friends = listOf(Person(id = friendId, name = "Ola", email = "ola@example.com", color = Color.MINT, bio = "Hej"))
     every { repository.friendsOf(userId) } returns friends
 
     val request = PageRequest(limit = 50, offset = 0)
@@ -40,7 +40,7 @@ class FriendServiceTest {
 
   @Test
   fun `cuts the page out of the ordered friends and keeps the number of all of them`() {
-    val all = (1..5).map { Person(id = UUID.randomUUID(), name = "F$it", color = Color.MINT, bio = "") }
+    val all = (1..5).map { Person(id = UUID.randomUUID(), name = "F$it", email = "f$it@example.com", color = Color.MINT, bio = "") }
     every { repository.friendsOf(userId) } returns all
 
     val middle = service.friends(userId = userId, request = PageRequest(limit = 2, offset = 2))
