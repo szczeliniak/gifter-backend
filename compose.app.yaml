@@ -1,0 +1,41 @@
+services:
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    image: gifter:local
+    mem_limit: 512m
+    environment:
+      JAVA_TOOL_OPTIONS: -agentlib:jdwp=transport=dt_socket,server=y,suspend=${DEBUG_SUSPEND:-n},address=*:5005
+      HTTP_PORT: ${HTTP_PORT:-8888}
+      APP_URL: ${APP_URL:-http://localhost:5173}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      SWAGGER_ENABLED: "true"
+      DATABASE_URL: jdbc:postgresql://db:5432/gifter
+      DATABASE_USER: gifter
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-gifter}
+      REDIS_URL: redis://redis:6379
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-gifter}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURITY: ${SMTP_SECURITY:-NONE}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-gifter@localhost}
+    ports:
+      - "${HTTP_PORT:-8888}:${HTTP_PORT:-8888}"
+      - "127.0.0.1:${DEBUG_PORT:-5005}:5005"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:${HTTP_PORT:-8888}/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+    restart: unless-stopped

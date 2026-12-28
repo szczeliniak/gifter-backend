@@ -46,3 +46,24 @@ tasks.withType<ShadowJar> {
 tasks.withType<JavaExec> {
   args = listOf(mainVerticleName)
 }
+
+tasks.register<JavaExec>("runLocal") {
+  group = "application"
+  description = "Runs the application with the variables of local.env."
+  val run = tasks.named<JavaExec>("run").get()
+  classpath = run.classpath
+  mainClass.set(run.mainClass)
+  jvmArgs(application.applicationDefaultJvmArgs.toList())
+  val file = rootProject.file("local.env")
+  inputs.files(file)
+  doFirst {
+    file
+      .readLines()
+      .map { it.trim() }
+      .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
+      .forEach { line ->
+        val name = line.substringBefore("=").trim()
+        if (System.getenv(name) == null) environment(name, line.substringAfter("="))
+      }
+  }
+}

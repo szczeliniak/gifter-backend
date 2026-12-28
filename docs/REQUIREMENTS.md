@@ -331,7 +331,7 @@ Each item names a test that holds it, where there is one. Items marked **(gap)**
 - O5. The container runs `java -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`: the heap is three quarters of the
   memory the container may use, and an application out of memory exits instead of running on in a broken state (the
   restart policy of the orchestrator starts it again). The image has a `HEALTHCHECK` on `/health` (curl, port from
-  `HTTP_PORT`, 8888 by default). Compose limits the application to `APP_MEMORY_LIMIT` (512m by default, a heap of 384
+  `HTTP_PORT`, 8888 by default). Compose limits the application to 512m (a heap of 384
   MiB; idle it uses about 180 MiB).
 - O6. The HTTP server closes a connection that sends and receives nothing for 60 seconds (the longest query takes 30).
   The pool of connections to the database has `DATABASE_POOL_SIZE` connections (optional, 1 to 100, 10 by default);
